@@ -140,50 +140,83 @@ export default function Home() {
     setRestoring(true);setError("La restauración automática con IA no está conectada todavía. Esta versión incluye edición manual local; no se enviará tu foto a un servicio de pago.");setRestoring(false);
   }
 
-  const panel={background:"#171a21",border:"1px solid #303744",borderRadius:14,padding:14};
-  const btn=(active=false)=>({background:active?"#d9f99d":"#262d38",color:active?"#17210d":"#f3f4f6",border:"1px solid #3b4655",borderRadius:10,padding:"10px 13px",fontWeight:650,cursor:"pointer"});
-  return <main style={{minHeight:"100vh",background:"#0b0e13",color:"#f4f6f8",fontFamily:"system-ui",padding:"18px 14px 40px",maxWidth:1100,margin:"auto"}}>
-    <header style={{textAlign:"center",marginBottom:18}}><div style={{fontSize:12,letterSpacing:3,color:"#b8d98b",fontWeight:800}}>RESTAURADOR DE FOTOS</div><h1 style={{fontSize:"clamp(24px,5vw,36px)",margin:"6px 0"}}>Editor fotográfico</h1><p style={{color:"#aab3c0",margin:0}}>Herramientas gratuitas de edición · Procesamiento en tu dispositivo</p></header>
-    <section style={{...panel,display:"flex",gap:10,flexWrap:"wrap",justifyContent:"center",alignItems:"center",marginBottom:14}}>
-      <label style={btn()}>📷 Abrir fotografía<input type="file" accept="image/*" hidden onChange={e=>loadFile(e.target.files?.[0])}/></label>
-      <button style={btn()} onClick={reset} disabled={!image}>Restablecer</button>
-      <button style={btn()} onClick={()=>setBefore(v=>!v)} disabled={!image}>{before?"Ver edición":"Ver original"}</button>
-      <button style={{...btn(true),opacity:image?1:.45}} onClick={download} disabled={!image}>⬇ Guardar PNG</button>
-    </section>
-    <section style={{...panel,marginBottom:14,minHeight:260}}>
-      {image?<div style={{position:"relative",maxWidth:"100%",margin:"auto",width:"fit-content"}}>
-        <canvas ref={canvasRef} style={{display:before?"none":"block",maxWidth:"100%",maxHeight:"62vh",width:"auto",height:"auto",objectFit:"contain",touchAction:"none"}}/>
-        <canvas ref={retouchRef} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={()=>setStrokeStart(null)} onPointerCancel={()=>setStrokeStart(null)} style={{display:before||tab!=="Retoque"?"none":"block",position:"absolute",inset:0,width:"100%",height:"100%",touchAction:"none",cursor:"crosshair"}}/>
-        {before&&<img src={originalUrl} alt="Fotografía original" style={{display:"block",maxWidth:"100%",maxHeight:"62vh",objectFit:"contain"}}/>}
-      </div>:<div style={{minHeight:260,display:"grid",placeItems:"center",color:"#9aa4b2",textAlign:"center"}}><div><div style={{fontSize:42}}>🖼️</div><b>Abre una fotografía para comenzar</b><p style={{fontSize:13}}>JPG, PNG o WebP. La edición manual se realiza localmente.</p></div></div>}
-    </section>
-    {image&&<>
-      <nav style={{display:"flex",gap:7,overflowX:"auto",paddingBottom:10,marginBottom:8}}>
-        {tabs.map(([name])=><button key={name} style={{...btn(tab===name),whiteSpace:"nowrap"}} onClick={()=>setTab(name)}>{name}</button>)}
-      </nav>
+  const panel={background:"#171a21",border:"1px solid #303744",borderRadius:18,padding:16};
+  const btn=(active=false)=>({background:active?"#d9f99d":"#252c37",color:active?"#17210d":"#f4f6f8",border:active?"1px solid #d9f99d":"1px solid #3b4655",borderRadius:12,padding:"12px 15px",fontWeight:700,cursor:"pointer",fontSize:14,minHeight:46});
+  const tabDetails = {
+    Luz:["☀️","Iluminación"],Color:["🎨","Tonos y color"],Detalles:["✨","Nitidez y textura"],Filtros:["🌈","Estilos listos"],Recortar:["📐","Tamaño y giro"],Retoque:["🖌️","Reparar detalles"],Texto:["✍️","Texto y firma"],Marco:["🖼️","Bordes"]
+  };
+  return <main style={{minHeight:"100vh",background:"#0b0e13",color:"#f4f6f8",fontFamily:"system-ui",padding:"clamp(12px,3vw,26px) 12px 40px",maxWidth:1120,margin:"auto"}}>
+    <header style={{textAlign:"center",marginBottom:20,padding:"8px 4px"}}>
+      <div style={{fontSize:12,letterSpacing:3,color:"#c6ee8d",fontWeight:850}}>RESTAURADOR DE FOTOS</div>
+      <h1 style={{fontSize:"clamp(25px,5vw,38px)",lineHeight:1.15,margin:"8px 0"}}>{image?"Tu espacio de edición":"Recupera tus recuerdos"}</h1>
+      <p style={{color:"#aab3c0",margin:"0 auto",maxWidth:560,lineHeight:1.55,fontSize:14}}>{image?"Ajusta tu fotografía a tu gusto. Los cambios se aplican en la vista previa.":"Mejora, transforma y prepara tus fotografías con herramientas fáciles de usar."}</p>
+    </header>
+
+    {!image ? <section style={{...panel,maxWidth:720,margin:"0 auto",padding:"clamp(18px,5vw,34px)",textAlign:"center"}}>
+      <div style={{fontSize:"clamp(48px,12vw,76px)",marginBottom:8}}>📷</div>
+      <h2 style={{fontSize:22,margin:"4px 0 8px"}}>Comienza con una fotografía</h2>
+      <p style={{color:"#aab3c0",fontSize:14,lineHeight:1.6,maxWidth:440,margin:"0 auto 20px"}}>Elige una imagen de tu celular o computadora. Después podrás corregir la luz, mejorar los colores, recortar, retocar y añadir detalles.</p>
+      <label style={{...btn(true),display:"inline-flex",alignItems:"center",justifyContent:"center",gap:9,padding:"14px 24px",fontSize:16,cursor:"pointer"}}>
+        <span>＋</span> Abrir una fotografía
+        <input type="file" accept="image/*" hidden onChange={e=>loadFile(e.target.files?.[0])}/>
+      </label>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10,marginTop:26,textAlign:"left"}}>
+        {[["✨","Mejorar","Ajusta luz y color"],["🖌️","Retocar","Corrige pequeños daños"],["🖼️","Personalizar","Añade texto y marcos"]].map(([emoji,title,desc])=><div key={title} style={{background:"#202631",borderRadius:13,padding:13}}><div style={{fontSize:23}}>{emoji}</div><b style={{display:"block",marginTop:5}}>{title}</b><span style={{fontSize:12,color:"#aab3c0"}}>{desc}</span></div>)}
+      </div>
+      <p style={{fontSize:12,color:"#8793a3",margin:"22px 0 0"}}>Gratis · Sin créditos · Sin marcas de agua · La edición se realiza en tu dispositivo</p>
+    </section> : <>
+      <section style={{...panel,marginBottom:12,padding:12}}>
+        <div style={{display:"flex",gap:9,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between"}}>
+          <label style={{...btn(true),display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer"}}>📷 Cambiar foto<input type="file" accept="image/*" hidden onChange={e=>loadFile(e.target.files?.[0])}/></label>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <button style={btn()} onClick={()=>setBefore(v=>!v)}>{before?"Ver edición":"Ver original"}</button>
+            <button style={btn()} onClick={reset}>↺ Restablecer</button>
+            <button style={btn(true)} onClick={download}>⬇ Guardar foto</button>
+          </div>
+        </div>
+      </section>
+      <section style={{...panel,marginBottom:12,minHeight:220,padding:10}}>
+        <div style={{textAlign:"center",fontSize:12,color:"#9aa4b2",padding:"3px 0 10px"}}>{before?"Fotografía original":"Vista previa de tu edición"}</div>
+        <div style={{position:"relative",maxWidth:"100%",margin:"auto",width:"fit-content"}}>
+          <canvas ref={canvasRef} style={{display:before?"none":"block",maxWidth:"100%",maxHeight:"58vh",width:"auto",height:"auto",objectFit:"contain",touchAction:"none"}}/>
+          <canvas ref={retouchRef} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={()=>setStrokeStart(null)} onPointerCancel={()=>setStrokeStart(null)} style={{display:before||tab!=="Retoque"?"none":"block",position:"absolute",inset:0,width:"100%",height:"100%",touchAction:"none",cursor:"crosshair"}}/>
+          {before&&<img src={originalUrl} alt="Fotografía original" style={{display:"block",maxWidth:"100%",maxHeight:"58vh",objectFit:"contain"}}/>}
+        </div>
+      </section>
+      <section style={{...panel,marginBottom:12}}>
+        <div style={{fontWeight:800,fontSize:16,marginBottom:4}}>¿Qué quieres hacer?</div>
+        <p style={{fontSize:12,color:"#9aa4b2",margin:"0 0 12px"}}>Elige una categoría para ver sus herramientas.</p>
+        <nav aria-label="Categorías de edición" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(125px,1fr))",gap:8}}>
+          {tabs.map(([name])=><button key={name} style={{...btn(tab===name),display:"flex",alignItems:"center",justifyContent:"flex-start",gap:9,textAlign:"left",padding:"10px 11px"}} onClick={()=>setTab(name)}><span style={{fontSize:20}}>{tabDetails[name][0]}</span><span><span style={{display:"block"}}>{name}</span><span style={{display:"block",fontSize:10,fontWeight:500,opacity:.75}}>{tabDetails[name][1]}</span></span></button>)}
+        </nav>
+      </section>
       <section style={panel}>
-        {ranges[tab]?.map(([key,label,min,max])=><div key={key} style={{marginBottom:17}}>
-          <div style={{display:"flex",justifyContent:"space-between",fontSize:14}}><label htmlFor={key}>{label}</label><b>{values[key]}</b></div>
-          <input id={key} type="range" min={min} max={max} value={values[key]} onChange={e=>change(key,e.target.value)} style={{width:"100%",accentColor:"#c6ee8d"}}/>
+        <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:16}}>
+          <span style={{fontSize:23}}>{tabDetails[tab][0]}</span>
+          <div><h2 style={{fontSize:18,margin:0}}>{tab}</h2><div style={{fontSize:12,color:"#9aa4b2"}}>{tabDetails[tab][1]}</div></div>
+        </div>
+        {ranges[tab]?.map(([key,label,min,max])=><div key={key} style={{marginBottom:19}}>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:14,marginBottom:5}}><label htmlFor={key}>{label}</label><b>{values[key]}</b></div>
+          <input id={key} type="range" min={min} max={max} value={values[key]} onChange={e=>change(key,e.target.value)} style={{width:"100%",accentColor:"#c6ee8d",minHeight:28}}/>
         </div>)}
-        {tab==="Filtros"&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(115px,1fr))",gap:9}}>{filters.map(([label,id])=><button key={id} style={btn(filter===id)} onClick={()=>setFilter(id)}>{label}</button>)}</div>}
+        {tab==="Filtros"&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:9}}>{filters.map(([label,id])=><button key={id} style={btn(filter===id)} onClick={()=>setFilter(id)}>{label}</button>)}</div>}
         {tab==="Recortar"&&<div style={{display:"flex",gap:9,flexWrap:"wrap"}}>
           <label style={{width:"100%",color:"#cbd5e1"}}>Proporción de recorte</label>
           {["original","1:1","4:5","5:4","16:9","9:16"].map(v=><button key={v} style={btn(ratio===v)} onClick={()=>setRatio(v)}>{v==="original"?"Original":v}</button>)}
           <button style={btn()} onClick={()=>setRotation(v=>(v+90)%360)}>↻ Girar 90°</button><button style={btn()} onClick={()=>setFlip(v=>!v)}>⇋ Voltear horizontal</button>
         </div>}
         {tab==="Retoque"&&<div style={{display:"grid",gap:12}}>
-          <p style={{margin:0,color:"#cbd5e1"}}>Corrector por clonación: selecciona una zona limpia y pinta sobre una mancha o rayón. Funciona mejor con daños pequeños y fondos uniformes.</p>
-          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={btn(chooseSource)} onClick={()=>{setChooseSource(true);setSource(null);}}>1. Elegir origen</button><button style={btn()} onClick={()=>setSource(null)}>Cambiar origen</button><button style={btn()} onClick={()=>{const c=retouchRef.current;c?.getContext("2d").clearRect(0,0,c.width,c.height);}}>Borrar retoques</button></div>
+          <p style={{margin:0,color:"#cbd5e1",lineHeight:1.55}}>Selecciona una zona limpia y después pinta sobre una mancha o rayón. Funciona mejor con daños pequeños y fondos uniformes.</p>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={btn(chooseSource)} onClick={()=>{setChooseSource(true);setSource(null);}}>1. Elegir zona limpia</button><button style={btn()} onClick={()=>setSource(null)}>Cambiar zona</button><button style={btn()} onClick={()=>{const c=retouchRef.current;c?.getContext("2d").clearRect(0,0,c.width,c.height);}}>Borrar retoques</button></div>
           <p style={{fontSize:13,color:chooseSource?"#d9f99d":"#9aa4b2",margin:0}}>{chooseSource?"Toca ahora una parte limpia de la fotografía.":"Después pinta con el dedo sobre la zona que quieres reparar."}</p>
         </div>}
-        {tab==="Texto"&&<div><label htmlFor="caption">Texto o firma sobre la fotografía</label><input id="caption" value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Escribe aquí..." style={{display:"block",width:"100%",padding:12,marginTop:8,borderRadius:9,background:"#0b0e13",border:"1px solid #455064",color:"white"}}/></div>}
+        {tab==="Texto"&&<div><label htmlFor="caption">Texto o firma sobre la fotografía</label><input id="caption" value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Escribe aquí..." style={{display:"block",width:"100%",boxSizing:"border-box",padding:13,marginTop:8,borderRadius:10,background:"#0b0e13",border:"1px solid #455064",color:"white",fontSize:16}}/></div>}
         {tab==="Marco"&&<div style={{display:"flex",gap:9,flexWrap:"wrap"}}>{[["none","Sin marco"],["white","Blanco"],["black","Negro"],["gold","Dorado"]].map(([id,label])=><button key={id} style={btn(frame===id)} onClick={()=>setFrame(id)}>{label}</button>)}</div>}
-        <div style={{borderTop:"1px solid #303744",marginTop:14,paddingTop:12,color:"#93a0b0",fontSize:12}}>Los cambios se aplican a la vista previa. Puedes volver a ajustar cualquier herramienta antes de guardar.</div>
+        <div style={{borderTop:"1px solid #303744",marginTop:17,paddingTop:12,color:"#93a0b0",fontSize:12,lineHeight:1.5}}>Puedes cambiar de categoría y seguir ajustando tu foto. Guarda el resultado cuando estés satisfecho.</div>
       </section>
-      <button onClick={restore} disabled={restoring} style={{...btn(),width:"100%",marginTop:14,background:"#263b2d",borderColor:"#4a7654"}}>✨ Restauración automática con IA (próxima integración)</button>
+      <button onClick={restore} disabled={restoring} style={{...btn(),width:"100%",marginTop:12,background:"#263b2d",borderColor:"#4a7654"}}>✨ Restauración automática con IA · Próximamente</button>
     </>}
-    {error&&<p role="status" style={{color:"#fca5a5",background:"#351d22",padding:12,borderRadius:10,marginTop:12}}>{error}</p>}
-    <footer style={{textAlign:"center",color:"#778292",fontSize:12,marginTop:22}}>Edición manual gratuita · Sin créditos · Sin marcas de agua · Tus fotos no se suben a un servidor para editarse</footer>
+    {error&&<p role="status" style={{color:"#fecaca",background:"#351d22",padding:13,borderRadius:11,marginTop:12,lineHeight:1.5}}>{error}</p>}
+    <footer style={{textAlign:"center",color:"#778292",fontSize:12,lineHeight:1.6,marginTop:22}}>Edición manual gratuita · Sin créditos · Sin marcas de agua<br/>Tus fotografías se editan en tu dispositivo.</footer>
   </main>;
 }
