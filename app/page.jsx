@@ -175,14 +175,16 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <section style={{...panel,marginBottom:12,minHeight:220,padding:10}}>
-        <div style={{textAlign:"center",fontSize:12,color:"#9aa4b2",padding:"3px 0 10px"}}>{before?"Fotografía original":"Vista previa de tu edición"}</div>
+      <div className="editor-layout">
+      <section className="preview-sticky" style={{...panel,marginBottom:12,minHeight:180,padding:10}}>
+        <div style={{textAlign:"center",fontSize:12,color:"#9aa4b2",padding:"3px 0 10px"}}>{before?"Fotografía original":"Vista previa de tu edición"} · La foto permanece visible</div>
         <div style={{position:"relative",maxWidth:"100%",margin:"auto",width:"fit-content"}}>
-          <canvas ref={canvasRef} style={{display:before?"none":"block",maxWidth:"100%",maxHeight:"58vh",width:"auto",height:"auto",objectFit:"contain",touchAction:"none"}}/>
+          <canvas ref={canvasRef} style={{display:before?"none":"block",maxWidth:"100%",maxHeight:"38vh",width:"auto",height:"auto",objectFit:"contain",touchAction:"none"}}/>
           <canvas ref={retouchRef} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={()=>setStrokeStart(null)} onPointerCancel={()=>setStrokeStart(null)} style={{display:before||tab!=="Retoque"?"none":"block",position:"absolute",inset:0,width:"100%",height:"100%",touchAction:"none",cursor:"crosshair"}}/>
-          {before&&<img src={originalUrl} alt="Fotografía original" style={{display:"block",maxWidth:"100%",maxHeight:"58vh",objectFit:"contain"}}/>}
+          {before&&<img src={originalUrl} alt="Fotografía original" style={{display:"block",maxWidth:"100%",maxHeight:"38vh",objectFit:"contain"}}/>}
         </div>
       </section>
+      <div className="editor-tools">
       <section style={{...panel,marginBottom:12}}>
         <div style={{fontWeight:800,fontSize:16,marginBottom:4}}>¿Qué quieres hacer?</div>
         <p style={{fontSize:12,color:"#9aa4b2",margin:"0 0 12px"}}>Elige una categoría para ver sus herramientas.</p>
@@ -215,7 +217,20 @@ export default function Home() {
         <div style={{borderTop:"1px solid #303744",marginTop:17,paddingTop:12,color:"#93a0b0",fontSize:12,lineHeight:1.5}}>Puedes cambiar de categoría y seguir ajustando tu foto. Guarda el resultado cuando estés satisfecho.</div>
       </section>
       <button onClick={restore} disabled={restoring} style={{...btn(),width:"100%",marginTop:12,background:"#263b2d",borderColor:"#4a7654"}}>✨ Restauración automática con IA · Próximamente</button>
+      </div>
+      </div>
     </>}
+    <style jsx>{`
+      .editor-layout { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr); gap:12px; align-items:start; }
+      .preview-sticky { position:sticky; top:12px; z-index:5; }
+      .editor-tools { min-width:0; }
+      @media (max-width:700px) {
+        .editor-layout { display:flex; flex-direction:column; gap:0; }
+        .preview-sticky { position:sticky; top:6px; width:100%; box-sizing:border-box; z-index:10; }
+        .preview-sticky canvas, .preview-sticky img { max-height:38vh !important; }
+        .editor-tools { width:100%; }
+      }
+    `}</style>
     {error&&<p role="status" style={{color:"#fecaca",background:"#351d22",padding:13,borderRadius:11,marginTop:12,lineHeight:1.5}}>{error}</p>}
     <footer style={{textAlign:"center",color:"#778292",fontSize:12,lineHeight:1.6,marginTop:22}}>Edición manual gratuita · Sin créditos · Sin marcas de agua<br/>Tus fotografías se editan en tu dispositivo.</footer>
   </main>;
