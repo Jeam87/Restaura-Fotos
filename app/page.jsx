@@ -19,6 +19,7 @@ export default function Home() {
   const retouchRef = useRef(null);
   const imageRef = useRef(null);
   const [file,setFile] = useState(null);
+  const [originalUrl,setOriginalUrl] = useState(null);
   const [image,setImage] = useState(null);
   const [tab,setTab] = useState("Luz");
   const [values,setValues] = useState(initial);
@@ -39,6 +40,7 @@ export default function Home() {
     if (!f || !f.type.startsWith("image/")) return;
     setFile(f); setError(""); setSource(null); setChooseSource(false);
     const url = URL.createObjectURL(f);
+    setOriginalUrl(url);
     const img = new Image();
     img.onload = () => { imageRef.current = img; setImage(img); };
     img.onerror = () => setError("No se pudo abrir esta fotografía.");
@@ -152,7 +154,7 @@ export default function Home() {
       {image?<div style={{position:"relative",maxWidth:"100%",margin:"auto",width:"fit-content"}}>
         <canvas ref={canvasRef} style={{display:before?"none":"block",maxWidth:"100%",maxHeight:"62vh",width:"auto",height:"auto",objectFit:"contain",touchAction:"none"}}/>
         <canvas ref={retouchRef} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={()=>setStrokeStart(null)} onPointerCancel={()=>setStrokeStart(null)} style={{display:before||tab!=="Retoque"?"none":"block",position:"absolute",inset:0,width:"100%",height:"100%",touchAction:"none",cursor:"crosshair"}}/>
-        {before&&<img src={URL.createObjectURL(file)} alt="Fotografía original" style={{display:"block",maxWidth:"100%",maxHeight:"62vh",objectFit:"contain"}}/>}
+        {before&&<img src={originalUrl} alt="Fotografía original" style={{display:"block",maxWidth:"100%",maxHeight:"62vh",objectFit:"contain"}}/>}
       </div>:<div style={{minHeight:260,display:"grid",placeItems:"center",color:"#9aa4b2",textAlign:"center"}}><div><div style={{fontSize:42}}>🖼️</div><b>Abre una fotografía para comenzar</b><p style={{fontSize:13}}>JPG, PNG o WebP. La edición manual se realiza localmente.</p></div></div>}
     </section>
     {image&&<>
@@ -168,7 +170,7 @@ export default function Home() {
         {tab==="Recortar"&&<div style={{display:"flex",gap:9,flexWrap:"wrap"}}>
           <label style={{width:"100%",color:"#cbd5e1"}}>Proporción de recorte</label>
           {["original","1:1","4:5","5:4","16:9","9:16"].map(v=><button key={v} style={btn(ratio===v)} onClick={()=>setRatio(v)}>{v==="original"?"Original":v}</button>)}
-          <button style={btn()} onClick={()=>setRotation(v=>(v+90)%360}>↻ Girar 90°</button><button style={btn()} onClick={()=>setFlip(v=>!v)}>⇋ Voltear horizontal</button>
+          <button style={btn()} onClick={()=>setRotation(v=>(v+90)%360)}>↻ Girar 90°</button><button style={btn()} onClick={()=>setFlip(v=>!v)}>⇋ Voltear horizontal</button>
         </div>}
         {tab==="Retoque"&&<div style={{display:"grid",gap:12}}>
           <p style={{margin:0,color:"#cbd5e1"}}>Corrector por clonación: selecciona una zona limpia y pinta sobre una mancha o rayón. Funciona mejor con daños pequeños y fondos uniformes.</p>
