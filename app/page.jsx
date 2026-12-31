@@ -35,10 +35,16 @@ export default function Home() {
   const [strokeStart,setStrokeStart] = useState(null);
   const [error,setError] = useState("");
   const [restoring,setRestoring] = useState(false);
+  const [undoStack,setUndoStack] = useState([]);
+  const [redoStack,setRedoStack] = useState([]);
+  const historySnapshotRef = useRef(null);
+  const historyTimerRef = useRef(null);
+  const skipHistoryRef = useRef(false);
 
   function loadFile(f) {
     if (!f || !f.type.startsWith("image/")) return;
     setFile(f); setError(""); setSource(null); setChooseSource(false);
+    setUndoStack([]); setRedoStack([]); historySnapshotRef.current=null;
     const url = URL.createObjectURL(f);
     setOriginalUrl(url);
     const img = new Image();
@@ -47,6 +53,45 @@ export default function Home() {
     img.src = url;
   }
   function change(key,value){ setValues(v=>({...v,[key]:Number(value)})); }
+
+  const editSnapshot = { values, filter, rotation, flip, ratio, caption, frame };
+  useEffect(() => {
+    const next = { values, filter, rotation, flip, ratio, caption, frame };
+    if (!historySnapshotRef.current) { historySnapshotRef.current = next; return; }
+    if (skipHistoryRef.current) { skipHistoryRef.current = false; historySnapshotRef.current = next; return; }
+    const previous = historySnapshotRef.current;
+    if (JSON.stringify(previous) === JSON.stringify(next)) return;
+    clearTimeout(historyTimerRef.current);
+    historyTimerRef.current = setTimeout(() => {
+      setUndoStack(stack => [...stack, previous].slice(-40));
+      setRedoStack([]);
+      historySnapshotRef.current = next;
+    }, 300);
+    return () => clearTimeout(historyTimerRef.current);
+  }, [image, values, filter, rotation, flip, ratio, caption, frame]);
+
+  function applySnapshot(snapshot) {
+    skipHistoryRef.current = true;
+    setValues(snapshot.values); setFilter(snapshot.filter); setRotation(snapshot.rotation);
+    setFlip(snapshot.flip); setRatio(snapshot.ratio); setCaption(snapshot.caption); setFrame(snapshot.frame);
+    historySnapshotRef.current = snapshot;
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    clearTimeout(historyTimerRef.current);
+    const previous = undoStack[undoStack.length - 1];
+    setRedoStack(stack => [...stack, editSnapshot].slice(-40));
+    setUndoStack(stack => stack.slice(0, -1));
+    applySnapshot(previous);
+  }
+  function redo() {
+    if (!redoStack.length) return;
+    clearTimeout(historyTimerRef.current);
+    const next = redoStack[redoStack.length - 1];
+    setUndoStack(stack => [...stack, editSnapshot].slice(-40));
+    setRedoStack(stack => stack.slice(0, -1));
+    applySnapshot(next);
+  }
 
   useEffect(() => {
     const canvas=canvasRef.current, img=imageRef.current;
@@ -169,6 +214,8 @@ export default function Home() {
         <div style={{display:"flex",gap:9,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between"}}>
           <label style={{...btn(true),display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer"}}>📷 Cambiar foto<input type="file" accept="image/*" hidden onChange={e=>loadFile(e.target.files?.[0])}/></label>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <button style={{...btn(),opacity:undoStack.length?1:.45}} onClick={undo} disabled={!undoStack.length} title="Deshacer último ajuste">↶ Deshacer</button>
+            <button style={{...btn(),opacity:redoStack.length?1:.45}} onClick={redo} disabled={!redoStack.length} title="Rehacer ajuste">↷ Rehacer</button>
             <button style={btn()} onClick={()=>setBefore(v=>!v)}>{before?"Ver edición":"Ver original"}</button>
             <button style={btn()} onClick={reset}>↺ Restablecer</button>
             <button style={btn(true)} onClick={download}>⬇ Guardar foto</button>
