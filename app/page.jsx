@@ -96,7 +96,8 @@ export default function Home() {
   useEffect(() => {
     const canvas=canvasRef.current, img=imageRef.current;
     if(!canvas || !img) return;
-    const max=1800, scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const renderFrame = requestAnimationFrame(() => {
+    const max=1100, scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
     let sw=img.naturalWidth, sh=img.naturalHeight, sx=0, sy=0;
     if(ratio!=="original"){
       const [rw,rh]=ratio.split(":").map(Number), target=rw/rh, current=sw/sh;
@@ -119,8 +120,9 @@ export default function Home() {
     ctx.filter=`brightness(${bright}%) contrast(${contrast}%) saturate(${sat}%) grayscale(${gray}) sepia(${sepia})`;
     ctx.drawImage(img,sx,sy,sw,sh,-w/2,-h/2,w,h);
     ctx.restore(); ctx.filter="none";
-    const data=ctx.getImageData(0,0,canvas.width,canvas.height), d=data.data;
     const warm=values.warmth/100, tint=values.tint/100, shad=values.shadows/100, high=values.highlights/100;
+    if(warm || tint || shad || high){
+    const data=ctx.getImageData(0,0,canvas.width,canvas.height), d=data.data;
     for(let i=0;i<d.length;i+=4){
       const lum=(d[i]+d[i+1]+d[i+2])/765;
       const shadow=(1-lum)*(1-lum)*shad*65, highlight=lum*lum*high*65;
@@ -129,6 +131,7 @@ export default function Home() {
       d[i+2]=Math.max(0,Math.min(255,d[i+2]-warm*34-tint*8+shadow+highlight));
     }
     ctx.putImageData(data,0,0);
+    }
     if(values.vignette>0){
       const g=ctx.createRadialGradient(canvas.width/2,canvas.height/2,Math.min(canvas.width,canvas.height)*.18,canvas.width/2,canvas.height/2,Math.max(canvas.width,canvas.height)*.72);
       g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,`rgba(0,0,0,${values.vignette/125})`);
@@ -151,6 +154,8 @@ export default function Home() {
     }
     const overlay=retouchRef.current;
     if(overlay && (overlay.width!==canvas.width || overlay.height!==canvas.height)){overlay.width=canvas.width;overlay.height=canvas.height;}
+    });
+    return () => cancelAnimationFrame(renderFrame);
   },[image,values,filter,rotation,flip,ratio,caption,frame]);
 
   function coords(e){
