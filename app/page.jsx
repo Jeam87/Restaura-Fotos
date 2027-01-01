@@ -35,6 +35,12 @@ export default function Home() {
   const [chooseSource,setChooseSource] = useState(false);
   const [source,setSource] = useState(null);
   const [strokeStart,setStrokeStart] = useState(null);
+  const [brushMode,setBrushMode] = useState("heal");
+  const [brushSize,setBrushSize] = useState(4);
+  const [strength,setStrength] = useState(80);
+  const [rh,setRh] = useState([]);
+  const [rf,setRf] = useState([]);
+  const strokeRef = useRef(null);
   const [error,setError] = useState("");
   const [restoring,setRestoring] = useState(false);
   const [undoStack,setUndoStack] = useState([]);
@@ -45,7 +51,7 @@ export default function Home() {
 
   function loadFile(f) {
     if (!f || !f.type.startsWith("image/")) return;
-    setFile(f); setError(""); setSource(null); setChooseSource(false);
+    setFile(f); setError(""); setSource(null); setChooseSource(false); setRh([]); setRf([]); strokeRef.current=null;
     setUndoStack([]); setRedoStack([]); historySnapshotRef.current=null;
     const url = URL.createObjectURL(f);
     setOriginalUrl(url);
@@ -164,23 +170,45 @@ export default function Home() {
     const r=canvasRef.current.getBoundingClientRect();
     return {x:(e.clientX-r.left)/r.width*canvasRef.current.width,y:(e.clientY-r.top)/r.height*canvasRef.current.height};
   }
+  function snap(){const o=retouchRef.current;return o.getContext("2d").getImageData(0,0,o.width,o.height);}
+  function remember(){const s=snap();setRh(h=>[...h,s].slice(-10));setRf([]);}
+  function historyBrush(redo){
+    const list=redo?rf:rh;if(!list.length)return;
+    const now=snap(),o=retouchRef.current;
+    if(redo){setRf(h=>h.slice(0,-1));setRh(h=>[...h,now].slice(-10));}
+    else{setRh(h=>h.slice(0,-1));setRf(h=>[...h,now].slice(-10));}
+    o.getContext("2d").putImageData(list[list.length-1],0,0);
+  }
+  function radius(){const b=canvasRef.current;return Math.max(3,Math.min(b.width,b.height)*brushSize/200);}
   function pointerDown(e){
-    if(tab!=="Retoque" || !image) return;
+    if(tab!=="Retoque"||!image)return;
     const p=coords(e);
-    if(chooseSource){setSource(p);setChooseSource(false);return;}
-    if(!source){setError("Primero pulsa «Elegir origen» y toca una zona limpia de la foto.");return;}
-    setStrokeStart(p); e.currentTarget.setPointerCapture(e.pointerId); stamp(p,p);
+    if(chooseSource){setSource(p);setChooseSource(false);setError("");return;}
+    if(brushMode==="clone"&&!source){setError("Primero elige una zona limpia.");return;}
+    setError("");remember();strokeRef.current={start:p,last:p};
+    e.currentTarget.setPointerCapture(e.pointerId);stamp(p,source);
   }
   function pointerMove(e){
-    if(!strokeStart || !source) return;
-    const p=coords(e); stamp(p,{x:source.x+(p.x-strokeStart.x),y:source.y+(p.y-strokeStart.y)});
+    const s=strokeRef.current;if(!s)return;
+    const p=coords(e),dx=p.x-s.last.x,dy=p.y-s.last.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/Math.max(2,radius()/2)));
+    for(let i=1;i<=n;i++){const q={x:s.last.x+dx*i/n,y:s.last.y+dy*i/n};stamp(q,source?{x:source.x+q.x-s.start.x,y:source.y+q.y-s.start.y}:null);}
+    s.last=p;
   }
-  function stamp(dest,src){
-    const base=canvasRef.current, over=retouchRef.current, c=over?.getContext("2d");
-    if(!c||!base)return;
-    const radius=Math.max(10,Math.min(base.width,base.height)*.018);
-    c.save();c.beginPath();c.arc(dest.x,dest.y,radius,0,Math.PI*2);c.clip();
-    c.drawImage(base,src.x-radius,src.y-radius,radius*2,radius*2,dest.x-radius,dest.y-radius,radius*2,radius*2);c.restore();
+  function stamp(p,src){
+    const base=canvasRef.current,over=retouchRef.current,c=over.getContext("2d"),r=radius();
+    const temp=document.createElement("canvas");temp.width=Math.ceil(2*r+2);temp.height=temp.width;
+    const t=temp.getContext("2d"),m=temp.width/2;
+    if(brushMode==="clone"&&src){t.drawImage(base,src.x-r,src.y-r,2*r,2*r,m-r,m-r,2*r,2*r);}
+    else{
+      const sample=document.createElement("canvas");sample.width=base.width;sample.height=base.height;
+      const sc=sample.getContext("2d");sc.drawImage(base,0,0);sc.drawImage(over,0,0);
+      if(brushMode==="soft"){t.filter="blur("+Math.max(2,r/4)+"px)";t.drawImage(sample,m-p.x,m-p.y);t.filter="none";}
+      else{const sx=Math.max(r,Math.min(base.width-r,p.x+2.1*r<base.width-r?p.x+2.1*r:p.x-2.1*r)),sy=Math.max(r,Math.min(base.height-r,p.y));t.drawImage(sample,sx-r,sy-r,2*r,2*r,m-r,m-r,2*r,2*r);}
+    }
+    t.globalCompositeOperation="destination-in";
+    const g=t.createRadialGradient(m,m,0,m,m,r),alpha=strength/100;
+    g.addColorStop(0,"rgba(0,0,0,"+alpha+")");g.addColorStop(.65,"rgba(0,0,0,"+alpha+")");g.addColorStop(1,"rgba(0,0,0,0)");
+    t.fillStyle=g;t.fillRect(0,0,temp.width,temp.height);c.drawImage(temp,p.x-m,p.y-m);
   }
   function reset(){setValues(initial);setFilter("normal");setRotation(0);setFlip(false);setRatio("original");setCaption("");setFrame("none");setSource(null);if(retouchRef.current)retouchRef.current.getContext("2d").clearRect(0,0,retouchRef.current.width,retouchRef.current.height);}
   function download(){
@@ -236,7 +264,7 @@ export default function Home() {
         <div style={{textAlign:"center",fontSize:12,color:"#9aa4b2",padding:"3px 0 10px"}}>{before?"Fotografía original":"Vista previa de tu edición"} · La foto permanece visible</div>
         <div style={{position:"relative",maxWidth:"100%",margin:"auto",width:"fit-content"}}>
           <canvas ref={canvasRef} style={{display:before?"none":"block",maxWidth:"100%",maxHeight:"38vh",width:"auto",height:"auto",objectFit:"contain",touchAction:"none"}}/>
-          <canvas ref={retouchRef} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={()=>setStrokeStart(null)} onPointerCancel={()=>setStrokeStart(null)} style={{display:before||tab!=="Retoque"?"none":"block",position:"absolute",inset:0,width:"100%",height:"100%",touchAction:"none",cursor:"crosshair"}}/>
+          <canvas ref={retouchRef} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={()=>{strokeRef.current=null;}} onPointerCancel={()=>{strokeRef.current=null;}} style={{display:before||tab!=="Retoque"?"none":"block",position:"absolute",inset:0,width:"100%",height:"100%",touchAction:"none",cursor:"crosshair"}}/>
           {before&&<img src={originalUrl} alt="Fotografía original" style={{display:"block",maxWidth:"100%",maxHeight:"38vh",objectFit:"contain"}}/>}
         </div>
       </section>
@@ -264,9 +292,20 @@ export default function Home() {
           <button style={btn()} onClick={()=>setRotation(v=>(v+90)%360)}>↻ Girar 90°</button><button style={btn()} onClick={()=>setFlip(v=>!v)}>⇋ Voltear horizontal</button>
         </div>}
         {tab==="Retoque"&&<div style={{display:"grid",gap:12}}>
-          <p style={{margin:0,color:"#cbd5e1",lineHeight:1.55}}>Selecciona una zona limpia y después pinta sobre una mancha o rayón. Funciona mejor con daños pequeños y fondos uniformes.</p>
-          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={btn(chooseSource)} onClick={()=>{setChooseSource(true);setSource(null);}}>1. Elegir zona limpia</button><button style={btn()} onClick={()=>setSource(null)}>Cambiar zona</button><button style={btn()} onClick={()=>{const c=retouchRef.current;c?.getContext("2d").clearRect(0,0,c.width,c.height);}}>Borrar retoques</button></div>
-          <p style={{fontSize:13,color:chooseSource?"#d9f99d":"#9aa4b2",margin:0}}>{chooseSource?"Toca ahora una parte limpia de la fotografía.":"Después pinta con el dedo sobre la zona que quieres reparar."}</p>
+          <p style={{margin:0,color:"#cbd5e1"}}>Elige una herramienta y pinta con el dedo sobre la foto.</p>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(125px,1fr))",gap:8}}>
+            {[["heal","🩹 Corrector"],["clone","🖌️ Clonar"],["scratch","〰️ Rayones"],["soft","✨ Suavizar"]].map(([id,label])=><button key={id} style={btn(brushMode===id)} onClick={()=>{setBrushMode(id);setChooseSource(false);setSource(null);setError("");}}>{label}</button>)}
+          </div>
+          <p style={{fontSize:13,color:"#aab3c0",margin:0}}>{brushMode==="clone"?"Elige una zona limpia y luego pinta sobre el daño.":brushMode==="soft"?"Suaviza la zona que pintes.":"Pinta sobre la imperfección. Se copiará textura cercana; funciona mejor en fondos uniformes."}</p>
+          {brushMode==="clone"&&<button style={btn(chooseSource)} onClick={()=>{setChooseSource(true);setSource(null);}}>{chooseSource?"Toca una zona limpia":source?"Cambiar zona de origen":"1. Elegir zona limpia"}</button>}
+          <label>Tamaño del pincel · {brushSize}%<input type="range" min="1" max="15" value={brushSize} onChange={e=>setBrushSize(+e.target.value)} style={{width:"100%"}}/></label>
+          <label>Intensidad · {strength}%<input type="range" min="10" max="100" value={strength} onChange={e=>setStrength(+e.target.value)} style={{width:"100%"}}/></label>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <button style={btn()} disabled={!rh.length} onClick={()=>historyBrush(false)}>↶ Deshacer retoque</button>
+            <button style={btn()} disabled={!rf.length} onClick={()=>historyBrush(true)}>↷ Rehacer</button>
+            <button style={btn()} onClick={()=>{remember();const o=retouchRef.current;o.getContext("2d").clearRect(0,0,o.width,o.height);}}>Borrar retoques</button>
+          </div>
+          <small style={{color:"#aab3c0"}}>Corrector y rayones usan una aproximación local, no IA. Para daños grandes se necesita reconstrucción automática.</small>
         </div>}
         {tab==="Texto"&&<div><label htmlFor="caption">Texto o firma sobre la fotografía</label><input id="caption" value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Escribe aquí..." style={{display:"block",width:"100%",boxSizing:"border-box",padding:13,marginTop:8,borderRadius:10,background:"#0b0e13",border:"1px solid #455064",color:"white",fontSize:16}}/></div>}
         {tab==="Marco"&&<div style={{display:"flex",gap:9,flexWrap:"wrap"}}>{[["none","Sin marco"],["white","Blanco"],["black","Negro"],["gold","Dorado"]].map(([id,label])=><button key={id} style={btn(frame===id)} onClick={()=>setFrame(id)}>{label}</button>)}</div>}
