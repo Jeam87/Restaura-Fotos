@@ -205,8 +205,8 @@ export default function Home() {
     </header>
 
     <nav style={{display:"flex",justifyContent:"center",gap:10,marginBottom:18}}><button style={btn(mode==="photo")} onClick={()=>setMode("photo")}>📷 Editar fotos</button><button style={btn(mode==="design")} onClick={()=>setMode("design")}>🎨 Diseñar</button></nav>
-    {mode==="design"&&<Designer/>}
-    {mode==="photo" && (!image ? <section style={{...panel,maxWidth:720,margin:"0 auto",padding:"clamp(18px,5vw,34px)",textAlign:"center"}}>
+    <div style={{display:mode==="design"?"block":"none"}}><Designer/></div>
+    <div style={{display:mode==="photo"?"block":"none"}}>{!image ? <section style={{...panel,maxWidth:720,margin:"0 auto",padding:"clamp(18px,5vw,34px)",textAlign:"center"}}>
       <div style={{fontSize:"clamp(48px,12vw,76px)",marginBottom:8}}>📷</div>
       <h2 style={{fontSize:22,margin:"4px 0 8px"}}>Comienza con una fotografía</h2>
       <p style={{color:"#aab3c0",fontSize:14,lineHeight:1.6,maxWidth:440,margin:"0 auto 20px"}}>Elige una imagen de tu celular o computadora. Después podrás corregir la luz, mejorar los colores, recortar, retocar y añadir detalles.</p>
@@ -275,7 +275,7 @@ export default function Home() {
       <button onClick={restore} disabled={restoring} style={{...btn(),width:"100%",marginTop:12,background:"#263b2d",borderColor:"#4a7654"}}>✨ Restauración automática con IA · Próximamente</button>
       </div>
       </div>
-    </>)}
+    </>}</div>
     <style jsx>{`
       .editor-layout { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr); gap:12px; align-items:start; }
       .preview-sticky { position:sticky; top:12px; z-index:5; }
