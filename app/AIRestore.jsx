@@ -1,6 +1,7 @@
 "use client";
 import {useRef,useState} from "react";
-const MODEL="https://huggingface.co/edgetools/lama/resolve/main/lama_fp32.onnx";
+const MODEL="https://huggingface.co/othytenk/lama-int4-int8/resolve/main/lama_int4_int8_r4.onnx";
+const ORT="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
 export default function AIRestore({baseRef,overlayRef,onApply,onClose}){
  const mask=useRef(null), drawing=useRef(false), result=useRef(null), session=useRef(null);
  const [size,setSize]=useState(5),[busy,setBusy]=useState(false),[msg,setMsg]=useState("Pinta de rojo la mancha o el objeto que quieres quitar."),[ready,setReady]=useState(false),[marked,setMarked]=useState(false);
@@ -12,12 +13,18 @@ export default function AIRestore({baseRef,overlayRef,onApply,onClose}){
  else if(drawing.current){c.beginPath();c.moveTo(drawing.current.x,drawing.current.y);c.lineTo(p.x,p.y);c.stroke();drawing.current=p;}}
  function clear(){mask.current.getContext("2d").clearRect(0,0,512,512);setMarked(false);setReady(false);setPreview(null);result.current=null;setMsg("Pinta la zona que quieres reparar.");}
  async function run(){
- if(!marked||busy)return;setBusy(true);setMsg("Cargando el modelo de IA. La primera vez puede tardar y consumir datos.");
+ if(!marked||busy)return;setBusy(true);setMsg("Cargando el modelo ligero de IA (aprox. 37 MB). La primera vez puede tardar y consumir datos.");
  try{
- const ort=await import(/* webpackIgnore: true */ "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.mjs");
- ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+ const ort=await import(/* webpackIgnore: true */ "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.min.mjs");
+ ort.env.wasm.wasmPaths=ORT;
  ort.env.wasm.numThreads=1;
- if(!session.current)session.current=await ort.InferenceSession.create(MODEL,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+ if(!session.current){
+  const options={graphOptimizationLevel:"all",extra:{session:{disable_quant_qdq:"1"}}};
+  if(typeof navigator!=="undefined"&&"gpu" in navigator){
+   try{session.current=await ort.InferenceSession.create(MODEL,{...options,executionProviders:["webgpu"]});}catch{}
+  }
+  if(!session.current)session.current=await ort.InferenceSession.create(MODEL,{...options,executionProviders:["wasm"]});
+ }
  setMsg("Reconstruyendo la zona seleccionada…");
  const src=document.createElement("canvas");src.width=src.height=512;const c=src.getContext("2d",{willReadFrequently:true});
  c.drawImage(base,0,0,512,512);c.drawImage(overlay,0,0,512,512);
@@ -44,7 +51,7 @@ export default function AIRestore({baseRef,overlayRef,onApply,onClose}){
  <canvas width={512} height={512} ref={mask} onPointerDown={e=>paint(e,true)} onPointerMove={e=>paint(e,false)} onPointerUp={()=>drawing.current=false} onPointerCancel={()=>drawing.current=false} style={{position:"absolute",width:"100%",height:"100%",touchAction:"none"}}/></>}
  </div>
  {!ready&&<label style={{display:"block",margin:"12px 0"}}>Tamaño del pincel<input type="range" min="1" max="20" value={size} disabled={busy} onChange={e=>setSize(+e.target.value)} style={{width:"100%"}}/></label>}
- <p style={{fontSize:12,color:"#aab3c0"}}>La IA descarga un modelo grande al dispositivo. No se envía la foto al modelo remoto. Puede ser lento en celulares; no requiere créditos.</p>
+ <p style={{fontSize:12,color:"#aab3c0"}}>El modelo ligero se descarga al dispositivo (aprox. 37 MB). La foto se procesa localmente: no se envía a un servidor. Usa WebGPU si está disponible y WASM como respaldo; no requiere créditos.</p>
  <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
  {!ready?<button style={button} disabled={!marked||busy} onClick={run}>{busy?"Procesando…":"Reconstruir con IA"}</button>:<button style={button} onClick={apply}>Aplicar resultado</button>}
  <button style={button} disabled={busy} onClick={clear}>Limpiar selección</button>
