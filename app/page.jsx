@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Designer from "./Designer";
+import AIRestore from "./AIRestore";
 
 const initial = { brightness:100, contrast:100, saturation:100, warmth:0, tint:0, highlights:0, shadows:0, sharpness:0, vignette:0, grain:0 };
 const tabs = [
@@ -216,8 +217,11 @@ export default function Home() {
     out.width=base.width;out.height=base.height;const c=out.getContext("2d");c.drawImage(base,0,0);if(over)c.drawImage(over,0,0);
     out.toBlob(blob=>{if(!blob)return;const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="foto-editada.png";a.click();URL.revokeObjectURL(a.href);},"image/png");
   }
-  async function restore(){
-    setRestoring(true);setError("La restauración automática con IA no está conectada todavía. Esta versión incluye edición manual local; no se enviará tu foto a un servicio de pago.");setRestoring(false);
+  function restore(){setError("");setRestoring(true);}
+  function applyAI(patch){
+    remember();
+    const o=retouchRef.current;
+    o.getContext("2d").drawImage(patch,0,0,o.width,o.height);
   }
 
   const panel={background:"#171a21",border:"1px solid #303744",borderRadius:18,padding:16};
@@ -311,7 +315,8 @@ export default function Home() {
         {tab==="Marco"&&<div style={{display:"flex",gap:9,flexWrap:"wrap"}}>{[["none","Sin marco"],["white","Blanco"],["black","Negro"],["gold","Dorado"]].map(([id,label])=><button key={id} style={btn(frame===id)} onClick={()=>setFrame(id)}>{label}</button>)}</div>}
         <div style={{borderTop:"1px solid #303744",marginTop:17,paddingTop:12,color:"#93a0b0",fontSize:12,lineHeight:1.5}}>Puedes cambiar de categoría y seguir ajustando tu foto. Guarda el resultado cuando estés satisfecho.</div>
       </section>
-      <button onClick={restore} disabled={restoring} style={{...btn(),width:"100%",marginTop:12,background:"#263b2d",borderColor:"#4a7654"}}>✨ Restauración automática con IA · Próximamente</button>
+      <button onClick={restore} disabled={restoring} style={{...btn(),width:"100%",marginTop:12,background:"#263b2d",borderColor:"#4a7654"}}>✨ Restaurar / quitar objetos con IA</button>
+      {restoring&&<AIRestore baseRef={canvasRef} overlayRef={retouchRef} onApply={applyAI} onClose={()=>setRestoring(false)}/>}
       </div>
       </div>
     </>}</div>
