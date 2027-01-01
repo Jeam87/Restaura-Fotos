@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Designer from "./Designer";
 
 const initial = { brightness:100, contrast:100, saturation:100, warmth:0, tint:0, highlights:0, shadows:0, sharpness:0, vignette:0, grain:0 };
 const tabs = [
@@ -15,6 +16,7 @@ const ranges = {
 };
 
 export default function Home() {
+  const [mode,setMode] = useState("photo");
   const canvasRef = useRef(null);
   const retouchRef = useRef(null);
   const imageRef = useRef(null);
@@ -202,7 +204,9 @@ export default function Home() {
       <p style={{color:"#aab3c0",margin:"0 auto",maxWidth:560,lineHeight:1.55,fontSize:14}}>{image?"Ajusta tu fotografía a tu gusto. Los cambios se aplican en la vista previa.":"Mejora, transforma y prepara tus fotografías con herramientas fáciles de usar."}</p>
     </header>
 
-    {!image ? <section style={{...panel,maxWidth:720,margin:"0 auto",padding:"clamp(18px,5vw,34px)",textAlign:"center"}}>
+    <nav style={{display:"flex",justifyContent:"center",gap:10,marginBottom:18}}><button style={btn(mode==="photo")} onClick={()=>setMode("photo")}>📷 Editar fotos</button><button style={btn(mode==="design")} onClick={()=>setMode("design")}>🎨 Diseñar</button></nav>
+    {mode==="design"&&<Designer/>}
+    {mode==="photo" && (!image ? <section style={{...panel,maxWidth:720,margin:"0 auto",padding:"clamp(18px,5vw,34px)",textAlign:"center"}}>
       <div style={{fontSize:"clamp(48px,12vw,76px)",marginBottom:8}}>📷</div>
       <h2 style={{fontSize:22,margin:"4px 0 8px"}}>Comienza con una fotografía</h2>
       <p style={{color:"#aab3c0",fontSize:14,lineHeight:1.6,maxWidth:440,margin:"0 auto 20px"}}>Elige una imagen de tu celular o computadora. Después podrás corregir la luz, mejorar los colores, recortar, retocar y añadir detalles.</p>
@@ -271,7 +275,7 @@ export default function Home() {
       <button onClick={restore} disabled={restoring} style={{...btn(),width:"100%",marginTop:12,background:"#263b2d",borderColor:"#4a7654"}}>✨ Restauración automática con IA · Próximamente</button>
       </div>
       </div>
-    </>}
+    </>)}
     <style jsx>{`
       .editor-layout { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr); gap:12px; align-items:start; }
       .preview-sticky { position:sticky; top:12px; z-index:5; }
