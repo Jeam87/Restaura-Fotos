@@ -9,7 +9,7 @@ export default function AIRestore({baseRef,overlayRef,onApply,onClose}){
  function paint(e,start){if(busy||ready)return;const p=point(e),c=mask.current.getContext("2d");c.fillStyle="rgba(255,55,55,.65)";c.strokeStyle=c.fillStyle;c.lineWidth=size*5.12;c.lineCap="round";
  if(start){drawing.current=p;e.currentTarget.setPointerCapture(e.pointerId);c.beginPath();c.arc(p.x,p.y,c.lineWidth/2,0,Math.PI*2);c.fill();setMarked(true);}
  else if(drawing.current){c.beginPath();c.moveTo(drawing.current.x,drawing.current.y);c.lineTo(p.x,p.y);c.stroke();drawing.current=p;}}
- function clear(){mask.current.getContext("2d").clearRect(0,0,512,512);setMarked(false);setReady(false);setPreview(null);result.current=null;setMsg("Pinta la zona que quieres reparar.");}
+ function clear(){if(mask.current)mask.current.getContext("2d").clearRect(0,0,512,512);setMarked(false);setReady(false);setPreview(null);result.current=null;setMsg("Pinta la zona que quieres reparar.");}
  function stop(){if(worker.current){worker.current.terminate();worker.current=null;}clearTimeout(timer.current);timer.current=null;}
  function clearTimer(){clearTimeout(timer.current);timer.current=null;}
  useEffect(()=>()=>{if(worker.current)worker.current.terminate();clearTimeout(timer.current);},[]);
