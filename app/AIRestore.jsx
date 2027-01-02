@@ -10,21 +10,23 @@ export default function AIRestore({baseRef,overlayRef,onApply,onClose}){
  if(start){drawing.current=p;e.currentTarget.setPointerCapture(e.pointerId);c.beginPath();c.arc(p.x,p.y,c.lineWidth/2,0,Math.PI*2);c.fill();setMarked(true);}
  else if(drawing.current){c.beginPath();c.moveTo(drawing.current.x,drawing.current.y);c.lineTo(p.x,p.y);c.stroke();drawing.current=p;}}
  function clear(){mask.current.getContext("2d").clearRect(0,0,512,512);setMarked(false);setReady(false);setPreview(null);result.current=null;setMsg("Pinta la zona que quieres reparar.");}
- function stop(){if(worker.current){worker.current.terminate();worker.current=null;}clearTimeout(timer.current);}
+ function stop(){if(worker.current){worker.current.terminate();worker.current=null;}clearTimeout(timer.current);timer.current=null;}
+ function clearTimer(){clearTimeout(timer.current);timer.current=null;}
  useEffect(()=>()=>{if(worker.current)worker.current.terminate();clearTimeout(timer.current);},[]);
  function cancel(){stop();setBusy(false);setMsg("Procesamiento cancelado. Puedes ajustar la selección y volver a intentar.");}
  function run(){
- if(!marked||busy)return;setBusy(true);setMsg("Preparando la IA…");
+ if(!marked||busy)return;setBusy(true);setMsg("Preparando la foto…");
  try{
  const src=document.createElement("canvas");src.width=src.height=512;const c=src.getContext("2d",{willReadFrequently:true});
  c.drawImage(base,0,0,512,512);c.drawImage(overlay,0,0,512,512);
- const pix=c.getImageData(0,0,512,512).data, m=mask.current.getContext("2d").getImageData(0,0,512,512).data,N=512*512;
+ const pix=c.getImageData(0,0,512,512).data,m=mask.current.getContext("2d").getImageData(0,0,512,512).data,N=512*512;
  const input=new Float32Array(N*3),ms=new Float32Array(N);
- for(let i=0;i<N;i++){for(let k=0;k<3;k++)input[k*N+i]=pix[4*i+k]/255;ms[i]=m[4*i+3]>0?1:0;}
- const w=new Worker("/ai-worker.js",{type:"module"});worker.current=w;
+ for(let i=0;i<N;i++){input[i]=pix[4*i]/255;input[N+i]=pix[4*i+1]/255;input[2*N+i]=pix[4*i+2]/255;ms[i]=m[4*i+3]>0?1:0;}
+ const w=worker.current||(worker.current=new Worker("/ai-worker.js",{type:"module"}));
  const fail=(message)=>{stop();setBusy(false);setMsg(message);};
- timer.current=setTimeout(()=>fail("La IA superó el tiempo de espera. Prueba de nuevo con una conexión estable o desde una computadora."),180000);
- w.onerror=()=>fail("No se pudo iniciar el motor de IA en este navegador.");
+ clearTimer();
+ timer.current=setTimeout(()=>fail("La restauración está tardando demasiado. Puedes cancelar e intentarlo de nuevo."),180000);
+ w.onerror=()=>fail("No se pudo ejecutar el motor de IA en este navegador.");
  w.onmessage=({data})=>{
   if(data.type==="progress"){setMsg(data.message);return;}
   if(data.type==="error"){fail("Error de IA: "+data.message);return;}
@@ -35,11 +37,12 @@ export default function AIRestore({baseRef,overlayRef,onApply,onClose}){
     for(let i=0;i<N;i++){if(!ms[i])continue;for(let k=0;k<3;k++)patch.data[4*i+k]=Math.max(0,Math.min(255,out[k*N+i]));patch.data[4*i+3]=255;}
     const p=document.createElement("canvas");p.width=p.height=512;p.getContext("2d").putImageData(patch,0,0);result.current=p;
     c.drawImage(p,0,0);setPreview(src.toDataURL());setReady(true);setMsg("Resultado generado. Revisa antes de aplicar.");
-    stop();setBusy(false);
+    clearTimer();setBusy(false);
    }catch(e){fail("No se pudo preparar el resultado: "+e.message);}
   }
  };
- w.postMessage({input,mask:ms},[input.buffer]);
+ setMsg("Preparando el motor de IA…");
+ w.postMessage({input,mask:ms},[input.buffer,ms.buffer]);
  }catch(e){stop();setBusy(false);setMsg("No se pudo iniciar la IA: "+e.message);}
  }
  function apply(){if(!result.current)return;onApply(result.current);onClose();}
@@ -54,7 +57,7 @@ export default function AIRestore({baseRef,overlayRef,onApply,onClose}){
  <canvas width={512} height={512} ref={mask} onPointerDown={e=>paint(e,true)} onPointerMove={e=>paint(e,false)} onPointerUp={()=>drawing.current=false} onPointerCancel={()=>drawing.current=false} style={{position:"absolute",width:"100%",height:"100%",touchAction:"none"}}/></>}
  </div>
  {!ready&&<label style={{display:"block",margin:"12px 0"}}>Tamaño del pincel<input type="range" min="1" max="20" value={size} disabled={busy} onChange={e=>setSize(+e.target.value)} style={{width:"100%"}}/></label>}
- <p style={{fontSize:12,color:"#aab3c0"}}>El modelo ligero se descarga al dispositivo (aprox. 37 MB). La foto se procesa localmente: no se envía a un servidor. Usa el motor WASM local; no requiere créditos.</p>
+ <p style={{fontSize:12,color:"#aab3c0"}}>La IA se descarga una vez y permanece lista mientras mantengas abierta esta herramienta. La foto se procesa localmente en el dispositivo; no requiere créditos.</p>
  <div role="status" aria-live="polite" style={{position:"sticky",bottom:0,background:"#171a21",padding:"8px 0",zIndex:2}}><p style={{fontSize:14,color:"#e2e8f0",overflowWrap:"anywhere",margin:"4px 0 8px"}}>{msg}</p><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
  {!ready?<button style={button} disabled={!marked||busy} onClick={run}>{busy?"Procesando…":"Reconstruir con IA"}</button>:<button style={button} onClick={apply}>Aplicar resultado</button>}
  <button style={button} disabled={busy} onClick={clear}>Limpiar selección</button>
