@@ -39,7 +39,7 @@ export default function AIRestore({baseRef,overlayRef,onApply,onClose}){
    }catch(e){fail("No se pudo preparar el resultado: "+e.message);}
   }
  };
- w.postMessage({input,mask:ms},[input.buffer,ms.buffer]);
+ w.postMessage({input,mask:ms},[input.buffer]);
  }catch(e){stop();setBusy(false);setMsg("No se pudo iniciar la IA: "+e.message);}
  }
  function apply(){if(!result.current)return;onApply(result.current);onClose();}
