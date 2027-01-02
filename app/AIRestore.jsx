@@ -47,17 +47,17 @@ export default function AIRestore({baseRef,overlayRef,onApply,onClose}){
  return <div role="dialog" aria-modal="true" aria-label="Restauración con IA" style={{position:"fixed",inset:0,zIndex:1000,background:"#000b",display:"grid",placeItems:"center",padding:12}}>
  <div style={{background:"#171a21",color:"white",borderRadius:16,padding:16,width:"min(100%,500px)",maxHeight:"90vh",overflow:"auto",boxSizing:"border-box"}}>
  <h2 style={{margin:"0 0 8px"}}>✨ Restaurar con IA</h2>
- <p style={{fontSize:14,color:"#cbd5e1"}}>{msg}</p>
+ <p style={{fontSize:14,color:"#cbd5e1"}}>Pinta de rojo la zona que quieres reparar.</p>
  <div style={{position:"relative",width:"100%",aspectRatio:base.width+"/"+base.height,background:"#111"}}>
  {preview&&ready?<img src={preview} alt="Resultado IA" style={{width:"100%",height:"100%"}}/>:<>
  <canvas width={512} height={512} ref={el=>{if(el){const c=el.getContext("2d");c.drawImage(base,0,0,512,512);c.drawImage(overlay,0,0,512,512);}}} style={{position:"absolute",width:"100%",height:"100%"}}/>
  <canvas width={512} height={512} ref={mask} onPointerDown={e=>paint(e,true)} onPointerMove={e=>paint(e,false)} onPointerUp={()=>drawing.current=false} onPointerCancel={()=>drawing.current=false} style={{position:"absolute",width:"100%",height:"100%",touchAction:"none"}}/></>}
  </div>
  {!ready&&<label style={{display:"block",margin:"12px 0"}}>Tamaño del pincel<input type="range" min="1" max="20" value={size} disabled={busy} onChange={e=>setSize(+e.target.value)} style={{width:"100%"}}/></label>}
- <p style={{fontSize:12,color:"#aab3c0"}}>El modelo ligero se descarga al dispositivo (aprox. 37 MB). La foto se procesa localmente: no se envía a un servidor. Usa WebGPU si está disponible y WASM como respaldo; no requiere créditos.</p>
- <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+ <p style={{fontSize:12,color:"#aab3c0"}}>El modelo ligero se descarga al dispositivo (aprox. 37 MB). La foto se procesa localmente: no se envía a un servidor. Usa el motor WASM local; no requiere créditos.</p>
+ <div role="status" aria-live="polite" style={{position:"sticky",bottom:0,background:"#171a21",padding:"8px 0",zIndex:2}}><p style={{fontSize:14,color:"#e2e8f0",overflowWrap:"anywhere",margin:"4px 0 8px"}}>{msg}</p><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
  {!ready?<button style={button} disabled={!marked||busy} onClick={run}>{busy?"Procesando…":"Reconstruir con IA"}</button>:<button style={button} onClick={apply}>Aplicar resultado</button>}
  <button style={button} disabled={busy} onClick={clear}>Limpiar selección</button>
- {busy?<button style={button} onClick={cancel}>Cancelar</button>:<button style={button} onClick={onClose}>Cerrar</button>}</div>
+ {busy?<button style={button} onClick={cancel}>Cancelar</button>:<button style={button} onClick={onClose}>Cerrar</button>}</div></div>
  </div></div>;
 }
