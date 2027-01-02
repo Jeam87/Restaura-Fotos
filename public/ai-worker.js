@@ -1,11 +1,12 @@
 const ORT="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
 const MODEL="https://huggingface.co/othytenk/lama-int4-int8/resolve/main/lama_int4_int8_r4.onnx";
-let sessionPromise=null;
+let sessionPromise=null,ortModule=null;
 async function getSession(progress){
  if(sessionPromise)return sessionPromise;
  sessionPromise=(async()=>{
   progress("Cargando el motor de IA…");
-  const ort=await import(ORT+"ort.min.mjs");
+  ortModule=await import(ORT+"ort.min.mjs");
+  const ort=ortModule;
   ort.env.wasm.wasmPaths=ORT;
   const cores=self.navigator?.hardwareConcurrency||2;
   // WASM threads need cross-origin isolation; otherwise stay single-threaded for compatibility.
@@ -30,8 +31,8 @@ self.onmessage=async({data})=>{
   const session=await getSession(progress);
   progress("Reconstruyendo la zona seleccionada…");
   const out=await session.run({
-   image:new (await import(ORT+"ort.min.mjs")).Tensor("float32",data.input,[1,3,512,512]),
-   mask:new (await import(ORT+"ort.min.mjs")).Tensor("float32",data.mask,[1,1,512,512])
+   image:new ortModule.Tensor("float32",data.input,[1,3,512,512]),
+   mask:new ortModule.Tensor("float32",data.mask,[1,1,512,512])
   });
   const output=out[session.outputNames[0]].data;
   self.postMessage({type:"result",output},[output.buffer]);
